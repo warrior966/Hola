@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#111827">
+<title>Source Explorer</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;background:#111827;color:#f3f4f6;font:16px system-ui,-apple-system,sans-serif}
+main{max-width:900px;margin:auto;padding:24px 16px}
+h1{font-size:clamp(25px,6vw,36px);margin:8px 0}
+p{line-height:1.5;color:#cbd5e1}
+.panel{background:#1f2937;border:1px solid #374151;border-radius:14px;padding:16px;margin:18px 0}
+input{width:100%;padding:14px;border-radius:9px;border:1px solid #4b5563;background:#111827;color:white;font-size:16px;margin:8px 0 12px}
+button{border:0;border-radius:9px;background:#2563eb;color:white;font-weight:650;font-size:16px;padding:13px 17px;cursor:pointer}
+button:disabled{opacity:.55}
+.note{font-size:14px;color:#fbbf24}
+#status{white-space:pre-wrap}
+.item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;background:#111827;border:1px solid #374151;border-radius:10px;margin:9px 0}
+.item span{min-width:0;overflow-wrap:anywhere;font-size:14px}
+a{color:#93c5fd;white-space:nowrap}
+</style>
+</head>
+<body>
+<main>
+<h1>Source Explorer</h1>
+<p>Busca referencias a recursos públicos (JavaScript, WebAssembly, CSS, JSON e imágenes) dentro del HTML de una página.</p>
+<section class="panel">
+<label for="target"><strong>URL de la página</strong></label>
+<input id="target" type="url" value="https://game.azgame.io/escape-road-city-2/" autocomplete="url">
+<button id="scan">Analizar página</button>
+<p id="status" role="status">Listo para analizar.</p>
+<p class="note">Limitación: GitHub Pages solo aloja esta interfaz. El navegador puede bloquear la lectura de otra web por CORS. Esta herramienta no puede inspeccionar el panel Sources ni recursos que se cargan dinámicamente.</p>
+</section>
+<section class="panel">
+<strong>Recursos encontrados</strong>
+<div id="results"><p>Aún no hay resultados.</p></div>
+</section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const types = /\.(?:m?js|wasm|css|json|html?|png|jpe?g|webp|svg|woff2?|ttf|mp3|mp4)(?:[?#]|$)/i;
+function addCandidate(set, raw, base) {
+  try {
+    const u = new URL(raw, base);
+    if (u.protocol === "https:" && types.test(u.href)) set.add(u.href);
+  } catch {}
+}
+$("scan").addEventListener("click", async () => {
+  const button = $("scan"), status = $("status"), results = $("results");
+  let target;
+  try { target = new URL($("target").value.trim()); }
+  catch { status.textContent = "Introduce una URL válida."; return; }
+  if (target.protocol !== "https:") {
+    status.textContent = "Por seguridad, solo se admiten direcciones HTTPS.";
+    return;
+  }
+  button.disabled = true;
+  results.replaceChildren();
+  status.textContent = "Intentando leer el HTML…";
+  try {
+    const response = await fetch(target.href, {mode:"cors", credentials:"omit"});
+    if (!response.ok) throw new Error("La web respondió HTTP " + response.status);
+    const source = await response.text();
+    const doc = new DOMParser().parseFromString(source, "text/html");
+    const found = new Set();
+    doc.querySelectorAll("script[src], iframe[src], link[href], img[src], source[src], video[src], audio[src]").forEach(el => {
+      addCandidate(found, el.getAttribute("src") || el.getAttribute("href"), target.href);
+    });
+    const re = /(?:https?:\/\/|\/|\.\/|\.\.\/)[^\s"'<>\x60]+?\.(?:m?js|wasm|css|json)(?:\?[^\s"'<>\x60]*)?/gi;
+    for (const match of source.matchAll(re)) addCandidate(found, match[0], target.href);
+    const files = [...found].sort();
+    status.textContent = `Análisis terminado. ${files.length} recurso(s) detectado(s) en el HTML.`;
+    if (!files.length) results.textContent = "No se encontraron referencias compatibles en el HTML recibido.";
+    else files.forEach(url => {
+      const row = document.createElement("div"); row.className = "item";
+      const info = document.createElement("span");
+      info.textContent = url.split("/").pop().split("?")[0] || url;
+      const link = document.createElement("a");
+      link.href = url; link.target = "_blank"; link.rel = "noopener noreferrer";
+      link.textContent = "Abrir recurso";
+      row.append(info, link); results.append(row);
+    });
+  } catch (error) {
+    status.textContent = "No se pudo leer la página desde GitHub Pages.\nLo más probable es que el servidor no permita solicitudes CORS desde otro dominio. No es un fallo del iPad: es una restricción de seguridad del navegador.\n\nDetalle: " + error.message;
+    results.textContent = "Sin resultados. Para inspección completa se necesita una herramienta que registre la red desde el navegador que carga el juego, o un servidor intermediario autorizado.";
+  } finally { button.disabled = false; }
+});
+</script>
+</body>
+</html>
