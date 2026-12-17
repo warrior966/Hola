@@ -34,6 +34,18 @@ a{color:#93c5fd}
 <p>Herramienta educativa para inventariar las referencias a recursos que el navegador carga en una página y estudiar cómo se organiza un juego web.</p>
 
 <section class="panel">
+<h2>Analizar una URL directamente</h2>
+<p>Introduce una dirección web. La herramienta intentará leer el HTML público y localizar archivos enlazados, como scripts, CSS, imágenes e iframes.</p>
+<label for="targetUrl">URL de la página</label>
+<input id="targetUrl" type="url" placeholder="https://ejemplo.com/pagina" value="https://azgames.io/escape-road-city-2.embed">
+<button id="scanUrl">Buscar archivos de esta URL</button>
+<p id="urlStatus" role="status">Preparado para analizar.</p>
+<div id="urlResults"></div>
+<p class="note">Si el servidor bloquea el acceso desde esta herramienta (CORS), no podremos leer su HTML directamente. En ese caso, abre la página y usa el marcador de diagnóstico de abajo. El análisis directo encuentra referencias del HTML inicial, no todos los recursos que JavaScript carga después.</p>
+</section>
+
+
+<section class="panel">
 <h2>1. Capturar recursos desde la página de destino</h2>
 <p>La dirección game.azgame.io redirige a azgames.io/escape-road-city-2. Por eso, abre la dirección final en Safari y ejecuta allí el marcador. El informe identificará la página final y los recursos que el navegador exponga en esa pestaña; no representa necesariamente los recursos del dominio inicial antes de la redirección.</p>
 <p><a href="https://azgames.io/escape-road-city-2" target="_blank" rel="noopener noreferrer">Abrir página normal</a> · <a href="https://azgames.io/escape-road-city-2.embed" target="_blank" rel="noopener noreferrer">Abrir versión .embed</a></p>
@@ -81,6 +93,48 @@ a{color:#93c5fd}
 </main>
 <script>
 const $ = id => document.getElementById(id);
+
+$("scanUrl").addEventListener("click",async()=>{
+ const status=$("urlStatus"),out=$("urlResults");
+ out.replaceChildren();
+ let target;
+ try{
+  target=new URL($("targetUrl").value.trim());
+  if(!["http:","https:"].includes(target.protocol))throw new Error("Usa una dirección http o https.");
+ }catch(e){status.textContent="URL no válida: "+e.message;return;}
+ status.textContent="Intentando leer "+target.href+" …";
+ try{
+  const response=await fetch(target.href,{redirect:"follow"});
+  if(!response.ok)throw new Error("El servidor respondió con HTTP "+response.status+".");
+  const html=await response.text();
+  const doc=new DOMParser().parseFromString(html,"text/html");
+  const found=new Map();
+  const add=(raw,type)=>{
+   if(!raw)return;
+   try{const u=new URL(raw,target.href);if(!["http:","https:"].includes(u.protocol))return;
+    const old=found.get(u.href)||{url:u.href,types:[]};if(!old.types.includes(type))old.types.push(type);found.set(u.href,old);
+   }catch{}
+  };
+  doc.querySelectorAll("script[src]").forEach(e=>add(e.getAttribute("src"),"JavaScript"));
+  doc.querySelectorAll("link[href]").forEach(e=>add(e.getAttribute("href"),"CSS/Link"));
+  doc.querySelectorAll("img[src],source[src],iframe[src],video[src],audio[src],embed[src],object[data]").forEach(e=>add(e.getAttribute("src")||e.getAttribute("data"),e.tagName.toLowerCase()));
+  doc.querySelectorAll("[srcset]").forEach(e=>e.getAttribute("srcset").split(",").forEach(x=>add(x.trim().split(/\\s+/)[0],"srcset")));
+  current=[...found.values()].map(x=>({...x,category:x.types.join(", ")})).sort((a,b)=>a.url.localeCompare(b.url));
+  const finalUrl=response.url||target.href;
+  status.textContent="URL solicitada: "+target.href+"\\nURL final: "+finalUrl+"\\nReferencias encontradas en el HTML: "+current.length;
+  if(!current.length){out.textContent="No se encontraron referencias de archivos en el HTML inicial.";return;}
+  current.forEach(r=>{
+   const row=document.createElement("div");row.className="item";
+   const info=document.createElement("span");info.textContent="["+r.category+"] "+r.url;
+   const link=document.createElement("a");link.href=r.url;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Abrir";
+   row.append(info,link);out.append(row);
+  });
+  const exp=document.createElement("button");exp.textContent="Exportar esta lista a CSV";exp.onclick=()=>$("export").click();out.append(exp);
+ }catch(e){
+  status.textContent="No se pudo leer directamente. Puede ser un bloqueo CORS, una protección del sitio o un error de red. Detalle: "+e.message+"\\nAbre la URL en Safari y usa el marcador de diagnóstico para capturar los recursos desde esa pestaña.";
+ }
+});
+
 const bookmarkCode = `javascript:(()=>{const clean=s=>String(s||"");const rows=new Map();const add=(url,type,source)=>{if(!url)return;try{const u=new URL(url,location.href);if(!/^https?:$/.test(u.protocol))return;const key=u.href;const old=rows.get(key)||{url:key,types:[],sources:[]};if(type&&!old.types.includes(type))old.types.push(type);if(source&&!old.sources.includes(source))old.sources.push(source);rows.set(key,old)}catch(e){}};performance.getEntriesByType("resource").forEach(e=>add(e.name,e.initiatorType,"performance"));document.querySelectorAll("script[src],link[href],img[src],source[src],iframe[src],video[src],audio[src],embed[src],object[data]").forEach(e=>add(e.src||e.href||e.data,e.tagName.toLowerCase(),"document"));const report={page:location.href,referrer:document.referrer||"",capturedAt:new Date().toISOString(),frames:[...document.querySelectorAll("iframe")].map(f=>({src:f.src||"",title:f.title||""})),count:rows.size,resources:[...rows.values()].sort((a,b)=>a.url.localeCompare(b.url))};const old=document.getElementById("__source_explorer_report");if(old)old.remove();const box=document.createElement("div");box.id="__source_explorer_report";box.style="position:fixed;z-index:2147483647;inset:12px;background:#111827;color:white;padding:16px;border:2px solid #60a5fa;border-radius:12px;box-shadow:0 4px 30px #000;display:flex;flex-direction:column;gap:10px;font:14px system-ui";const title=document.createElement("b");title.textContent="Source Explorer — "+report.count+" recursos";const help=document.createElement("div");help.textContent="Copia el informe JSON y pégalo en Source Explorer.";const area=document.createElement("textarea");area.value=JSON.stringify(report,null,2);area.style="width:100%;flex:1;min-height:100px;background:#fff;color:#111;padding:8px;font:11px monospace";const actions=document.createElement("div");actions.style="display:flex;gap:8px;flex-wrap:wrap";const copy=document.createElement("button");copy.textContent="Copiar JSON";copy.style="padding:10px";copy.onclick=()=>{area.focus();area.select();try{document.execCommand("copy");copy.textContent="Copiado (si Safari lo permitió)"}catch(e){copy.textContent="Selecciona y copia el texto"}};const close=document.createElement("button");close.textContent="Cerrar";close.style="padding:10px";close.onclick=()=>box.remove();actions.append(copy,close);box.append(title,help,area,actions);document.documentElement.append(box);area.focus();area.select()})()`;
 $("bookmarklet").value=bookmarkCode;
 
