@@ -4,88 +4,125 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#111827">
-<title>Source Explorer</title>
+<title>Source Explorer — Resource Study</title>
 <style>
 :root{color-scheme:dark}*{box-sizing:border-box}
 body{margin:0;background:#111827;color:#f3f4f6;font:16px system-ui,-apple-system,sans-serif}
-main{max-width:900px;margin:auto;padding:24px 16px}
-h1{font-size:clamp(25px,6vw,36px);margin:8px 0}
-p{line-height:1.5;color:#cbd5e1}
-.panel{background:#1f2937;border:1px solid #374151;border-radius:14px;padding:16px;margin:18px 0}
-input{width:100%;padding:14px;border-radius:9px;border:1px solid #4b5563;background:#111827;color:white;font-size:16px;margin:8px 0 12px}
-button{border:0;border-radius:9px;background:#2563eb;color:white;font-weight:650;font-size:16px;padding:13px 17px;cursor:pointer}
-button:disabled{opacity:.55}
+main{max-width:920px;margin:auto;padding:22px 16px 48px}
+h1{font-size:clamp(27px,6vw,38px);margin:8px 0}
+h2{font-size:19px;margin:0 0 12px}
+p{line-height:1.55;color:#cbd5e1}
+.panel{background:#1f2937;border:1px solid #374151;border-radius:14px;padding:16px;margin:16px 0}
+label{font-weight:650}
+input,textarea{width:100%;padding:13px;border-radius:9px;border:1px solid #4b5563;background:#111827;color:white;font:14px ui-monospace,monospace;margin:8px 0 12px}
+textarea{min-height:110px;resize:vertical}
+button{border:0;border-radius:9px;background:#2563eb;color:white;font-weight:650;font-size:15px;padding:12px 16px;cursor:pointer;margin:4px 4px 4px 0}
+button.secondary{background:#374151}
 .note{font-size:14px;color:#fbbf24}
+.muted{color:#9ca3af;font-size:14px}
 #status{white-space:pre-wrap}
-.item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;background:#111827;border:1px solid #374151;border-radius:10px;margin:9px 0}
-.item span{min-width:0;overflow-wrap:anywhere;font-size:14px}
-a{color:#93c5fd;white-space:nowrap}
+.item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px;background:#111827;border:1px solid #374151;border-radius:10px;margin:8px 0}
+.item span{min-width:0;overflow-wrap:anywhere;font-size:13px}
+a{color:#93c5fd}
+.pill{display:inline-block;background:#374151;border-radius:20px;padding:3px 8px;font-size:12px;color:#d1d5db}
+.steps{padding-left:22px;color:#cbd5e1;line-height:1.7}
 </style>
 </head>
 <body>
 <main>
 <h1>Source Explorer</h1>
-<p>Busca referencias a recursos públicos (JavaScript, WebAssembly, CSS, JSON e imágenes) dentro del HTML de una página.</p>
+<p>Herramienta educativa para inventariar las referencias a recursos que el navegador carga en una página y estudiar cómo se organiza un juego web.</p>
+
 <section class="panel">
-<label for="target"><strong>URL de la página</strong></label>
-<input id="target" type="url" value="https://game.azgame.io/escape-road-city-2/" autocomplete="url">
-<button id="scan">Analizar página</button>
-<p id="status" role="status">Listo para analizar.</p>
-<p class="note">Limitación: GitHub Pages solo aloja esta interfaz. El navegador puede bloquear la lectura de otra web por CORS. Esta herramienta no puede inspeccionar el panel Sources ni recursos que se cargan dinámicamente.</p>
+<h2>1. Capturar recursos desde el juego</h2>
+<p>Abre Escape Road City 2 en Safari y ejecuta el marcador de diagnóstico. Se ejecuta dentro de la pestaña del juego y lee únicamente los nombres de recursos expuestos por el navegador mediante Resource Timing y las etiquetas de recursos del documento.</p>
+<ol class="steps">
+<li>Copia el marcador de abajo.</li>
+<li>En Safari, crea un marcador cualquiera y guárdalo.</li>
+<li>Edita ese marcador y sustituye su dirección por el código copiado.</li>
+<li>Abre el juego y ejecuta el marcador desde Favoritos.</li>
+<li>Se mostrará un informe JSON. Cópialo y pégalo en el apartado 2.</li>
+</ol>
+<label for="bookmarklet">Marcador de diagnóstico</label>
+<textarea id="bookmarklet" readonly></textarea>
+<button id="copyBookmark">Copiar marcador</button>
+<p class="note">En iPad, editar la URL de un marcador se hace desde Safari → Marcadores → Editar. Safari puede limitar bookmarklets; si no funciona, usa un navegador de escritorio con herramientas de desarrollo.</p>
 </section>
+
 <section class="panel">
-<strong>Recursos encontrados</strong>
-<div id="results"><p>Aún no hay resultados.</p></div>
+<h2>2. Analizar el informe</h2>
+<label for="report">Pega aquí el JSON capturado</label>
+<textarea id="report" placeholder='{"page":"...","resources":[...]}'></textarea>
+<button id="analyze">Analizar informe</button>
+<button id="export" class="secondary" disabled>Exportar CSV</button>
+<p id="status" role="status">Esperando un informe.</p>
+<div id="summary"></div>
+<div id="results"></div>
+</section>
+
+<section class="panel">
+<h2>3. Qué puede y qué no puede detectar</h2>
+<p><span class="pill">Puede</span> listar URLs de recursos registrados por el navegador: scripts, hojas de estilo, imágenes, fuentes, audio, vídeo, peticiones fetch/XHR y módulos WebAssembly, si el navegador los expone.</p>
+<p><span class="pill">No puede</span> garantizar que aparezcan todos los recursos: algunos se cargan antes de ejecutar el marcador, se ocultan por el navegador, se generan en memoria o se sirven desde workers/iframes aislados. Tampoco obtiene el contenido de los archivos ni descifra recursos protegidos.</p>
+<p class="note">Usa el informe para estudiar arquitectura y dependencias. Respeta los derechos del desarrollador: el inventario no concede permiso para copiar o redistribuir código, arte, audio ni otros materiales del juego.</p>
 </section>
 </main>
 <script>
 const $ = id => document.getElementById(id);
-const types = /\.(?:m?js|wasm|css|json|html?|png|jpe?g|webp|svg|woff2?|ttf|mp3|mp4)(?:[?#]|$)/i;
-function addCandidate(set, raw, base) {
-  try {
-    const u = new URL(raw, base);
-    if (u.protocol === "https:" && types.test(u.href)) set.add(u.href);
-  } catch {}
+const bookmarkCode = `javascript:(()=>{const clean=s=>String(s||"");const rows=new Map();const add=(url,type,source)=>{if(!url)return;try{const u=new URL(url,location.href);if(!/^https?:$/.test(u.protocol))return;const key=u.href;const old=rows.get(key)||{url:key,types:[],sources:[]};if(type&&!old.types.includes(type))old.types.push(type);if(source&&!old.sources.includes(source))old.sources.push(source);rows.set(key,old)}catch(e){}};performance.getEntriesByType("resource").forEach(e=>add(e.name,e.initiatorType,"performance"));document.querySelectorAll("script[src],link[href],img[src],source[src],iframe[src],video[src],audio[src],embed[src],object[data]").forEach(e=>add(e.src||e.href||e.data,e.tagName.toLowerCase(),"document"));const report={page:location.href,capturedAt:new Date().toISOString(),count:rows.size,resources:[...rows.values()].sort((a,b)=>a.url.localeCompare(b.url))};const old=document.getElementById("__source_explorer_report");if(old)old.remove();const box=document.createElement("div");box.id="__source_explorer_report";box.style="position:fixed;z-index:2147483647;inset:12px;background:#111827;color:white;padding:16px;border:2px solid #60a5fa;border-radius:12px;box-shadow:0 4px 30px #000;display:flex;flex-direction:column;gap:10px;font:14px system-ui";const title=document.createElement("b");title.textContent="Source Explorer — "+report.count+" recursos";const help=document.createElement("div");help.textContent="Copia el informe JSON y pégalo en Source Explorer.";const area=document.createElement("textarea");area.value=JSON.stringify(report,null,2);area.style="width:100%;flex:1;min-height:100px;background:#fff;color:#111;padding:8px;font:11px monospace";const actions=document.createElement("div");actions.style="display:flex;gap:8px;flex-wrap:wrap";const copy=document.createElement("button");copy.textContent="Copiar JSON";copy.style="padding:10px";copy.onclick=()=>{area.focus();area.select();try{document.execCommand("copy");copy.textContent="Copiado (si Safari lo permitió)"}catch(e){copy.textContent="Selecciona y copia el texto"}};const close=document.createElement("button");close.textContent="Cerrar";close.style="padding:10px";close.onclick=()=>box.remove();actions.append(copy,close);box.append(title,help,area,actions);document.documentElement.append(box);area.focus();area.select()})()`;
+$("bookmarklet").value=bookmarkCode;
+
+$("copyBookmark").addEventListener("click",async()=>{
+ const t=$("bookmarklet");t.focus();t.select();
+ try{await navigator.clipboard.writeText(t.value);$("copyBookmark").textContent="Copiado";}
+ catch{try{document.execCommand("copy");$("copyBookmark").textContent="Copiado (si Safari lo permitió)";}catch{$("copyBookmark").textContent="Selecciona y copia el texto";}}
+});
+
+let current=[];
+function classify(r){
+ const s=(r.url||"").split("?")[0].toLowerCase();
+ const ext=s.split(".").pop();
+ if(ext==="js"||ext==="mjs")return "JavaScript";
+ if(ext==="wasm")return "WebAssembly";
+ if(ext==="css")return "CSS";
+ if(ext==="json")return "JSON";
+ if(/\.(png|jpe?g|gif|webp|svg|avif)$/.test(s))return "Imagen";
+ if(/\.(woff2?|ttf|otf)$/.test(s))return "Fuente";
+ if(/\.(mp3|wav|ogg|m4a)$/.test(s))return "Audio";
+ if(/\.(mp4|webm|mov)$/.test(s))return "Vídeo";
+ return (r.types||[]).join(", ")||"Otro";
 }
-$("scan").addEventListener("click", async () => {
-  const button = $("scan"), status = $("status"), results = $("results");
-  let target;
-  try { target = new URL($("target").value.trim()); }
-  catch { status.textContent = "Introduce una URL válida."; return; }
-  if (target.protocol !== "https:") {
-    status.textContent = "Por seguridad, solo se admiten direcciones HTTPS.";
-    return;
-  }
-  button.disabled = true;
-  results.replaceChildren();
-  status.textContent = "Intentando leer el HTML…";
-  try {
-    const response = await fetch(target.href, {mode:"cors", credentials:"omit"});
-    if (!response.ok) throw new Error("La web respondió HTTP " + response.status);
-    const source = await response.text();
-    const doc = new DOMParser().parseFromString(source, "text/html");
-    const found = new Set();
-    doc.querySelectorAll("script[src], iframe[src], link[href], img[src], source[src], video[src], audio[src]").forEach(el => {
-      addCandidate(found, el.getAttribute("src") || el.getAttribute("href"), target.href);
-    });
-    const re = /(?:https?:\/\/|\/|\.\/|\.\.\/)[^\s"'<>\x60]+?\.(?:m?js|wasm|css|json)(?:\?[^\s"'<>\x60]*)?/gi;
-    for (const match of source.matchAll(re)) addCandidate(found, match[0], target.href);
-    const files = [...found].sort();
-    status.textContent = `Análisis terminado. ${files.length} recurso(s) detectado(s) en el HTML.`;
-    if (!files.length) results.textContent = "No se encontraron referencias compatibles en el HTML recibido.";
-    else files.forEach(url => {
-      const row = document.createElement("div"); row.className = "item";
-      const info = document.createElement("span");
-      info.textContent = url.split("/").pop().split("?")[0] || url;
-      const link = document.createElement("a");
-      link.href = url; link.target = "_blank"; link.rel = "noopener noreferrer";
-      link.textContent = "Abrir recurso";
-      row.append(info, link); results.append(row);
-    });
-  } catch (error) {
-    status.textContent = "No se pudo leer la página desde GitHub Pages.\nLo más probable es que el servidor no permita solicitudes CORS desde otro dominio. No es un fallo del iPad: es una restricción de seguridad del navegador.\n\nDetalle: " + error.message;
-    results.textContent = "Sin resultados. Para inspección completa se necesita una herramienta que registre la red desde el navegador que carga el juego, o un servidor intermediario autorizado.";
-  } finally { button.disabled = false; }
+$("analyze").addEventListener("click",()=>{
+ const status=$("status"),results=$("results"),summary=$("summary");
+ results.replaceChildren();summary.replaceChildren();$("export").disabled=true;
+ try{
+  const data=JSON.parse($("report").value);
+  if(!data||!Array.isArray(data.resources))throw new Error("El JSON debe incluir una lista resources.");
+  const map=new Map();
+  data.resources.forEach(r=>{
+   if(typeof r==="string")r={url:r};
+   if(!r||typeof r.url!=="string")return;
+   try{const u=new URL(r.url);if(!/^https?:$/.test(u.protocol))return;map.set(u.href,{...r,url:u.href});}catch{}
+  });
+  current=[...map.values()].map(r=>({...r,category:classify(r)})).sort((a,b)=>a.category.localeCompare(b.category)||a.url.localeCompare(b.url));
+  const counts={};current.forEach(r=>counts[r.category]=(counts[r.category]||0)+1);
+  status.textContent="Página: "+(data.page||"no indicada")+"\nCaptura: "+(data.capturedAt||"fecha desconocida")+"\nRecursos únicos: "+current.length;
+  Object.entries(counts).forEach(([name,count])=>{const p=document.createElement("span");p.className="pill";p.style.margin="3px";p.textContent=name+": "+count;summary.append(p);});
+  if(!current.length){results.textContent="No se encontraron URLs válidas.";return;}
+  current.forEach(r=>{
+   const row=document.createElement("div");row.className="item";
+   const info=document.createElement("span");info.textContent="["+r.category+"] "+r.url;
+   const link=document.createElement("a");link.href=r.url;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Abrir";
+   row.append(info,link);results.append(row);
+  });
+  $("export").disabled=false;
+ }catch(e){status.textContent="No se pudo analizar: "+e.message;}
+});
+$("export").addEventListener("click",()=>{
+ const rows=[["category","url","types","sources"],...current.map(r=>[r.category,r.url,(r.types||[]).join(";"),(r.sources||[]).join(";")])];
+ const csv=rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
+ const blob=new Blob([csv],{type:"text/csv;charset=utf-8"});
+ const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="source-explorer-inventory.csv";a.click();URL.revokeObjectURL(a.href);
 });
 </script>
 </body>
