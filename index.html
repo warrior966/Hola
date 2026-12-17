@@ -34,13 +34,15 @@ a{color:#93c5fd}
 <p>Herramienta educativa para inventariar las referencias a recursos que el navegador carga en una página y estudiar cómo se organiza un juego web.</p>
 
 <section class="panel">
-<h2>1. Capturar recursos desde el juego</h2>
-<p>Abre Escape Road City 2 en Safari y ejecuta el marcador de diagnóstico. Se ejecuta dentro de la pestaña del juego y lee únicamente los nombres de recursos expuestos por el navegador mediante Resource Timing y las etiquetas de recursos del documento.</p>
+<h2>1. Capturar recursos desde la página de destino</h2>
+<p>La dirección game.azgame.io redirige a azgames.io/escape-road-city-2. Por eso, abre la dirección final en Safari y ejecuta allí el marcador. El informe identificará la página final y los recursos que el navegador exponga en esa pestaña; no representa necesariamente los recursos del dominio inicial antes de la redirección.</p>
+<p><a href="https://azgames.io/escape-road-city-2" target="_blank" rel="noopener noreferrer">Abrir Escape Road City 2 en AZ Games</a></p>
 <ol class="steps">
 <li>Copia el marcador de abajo.</li>
 <li>En Safari, crea un marcador cualquiera y guárdalo.</li>
 <li>Edita ese marcador y sustituye su dirección por el código copiado.</li>
-<li>Abre el juego y ejecuta el marcador desde Favoritos.</li>
+<li>Abre la página final de AZ Games y espera a que el juego termine de cargar.</li>
+<li>Ejecuta el marcador desde Favoritos en esa misma pestaña.</li>
 <li>Se mostrará un informe JSON. Cópialo y pégalo en el apartado 2.</li>
 </ol>
 <label for="bookmarklet">Marcador de diagnóstico</label>
@@ -63,6 +65,7 @@ a{color:#93c5fd}
 <section class="panel">
 <h2>3. Qué puede y qué no puede detectar</h2>
 <p><span class="pill">Puede</span> listar URLs de recursos registrados por el navegador: scripts, hojas de estilo, imágenes, fuentes, audio, vídeo, peticiones fetch/XHR y módulos WebAssembly, si el navegador los expone.</p>
+<p><span class="pill">Importante</span> si una dirección redirige antes de cargar, el marcador solo puede analizar la página en la que finalmente se ejecuta. No permite recuperar lo que el servidor no llegó a entregar en la dirección anterior.</p>
 <p><span class="pill">No puede</span> garantizar que aparezcan todos los recursos: algunos se cargan antes de ejecutar el marcador, se ocultan por el navegador, se generan en memoria o se sirven desde workers/iframes aislados. Tampoco obtiene el contenido de los archivos ni descifra recursos protegidos.</p>
 <p class="note">Usa el informe para estudiar arquitectura y dependencias. Respeta los derechos del desarrollador: el inventario no concede permiso para copiar o redistribuir código, arte, audio ni otros materiales del juego.</p>
 </section>
